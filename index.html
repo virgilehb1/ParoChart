@@ -1,0 +1,820 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>ParoChart</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;background:#f5f5f0;color:#1a1a1a}
+:root{--teal:#1D9E75;--tl:#E1F5EE;--td:#085041;--red:#E24B4A;--amb:#FAEEDA;--blu:#E6F1FB;--brd:0.5px solid #d0cfc8;--r:8px}
+button,input,select{font-family:inherit;cursor:pointer}
+
+/* layout */
+.app{display:flex;flex-direction:column;height:100vh;overflow:hidden}
+.topbar{display:flex;align-items:center;justify-content:space-between;padding:8px 14px;background:#fff;border-bottom:var(--brd);gap:8px;flex-shrink:0;flex-wrap:wrap}
+.logo{font-size:16px;font-weight:600}.logo b{color:var(--teal)}
+.tabs{display:flex;background:#fff;border-bottom:var(--brd);flex-shrink:0}
+.tab{flex:1;padding:9px;text-align:center;font-size:13px;color:#888;border:none;background:none;border-bottom:2px solid transparent}
+.tab.on{color:var(--teal);border-bottom-color:var(--teal);font-weight:500}
+.vbar{padding:4px 14px;font-size:11px;color:#888;background:#f9f9f7;border-bottom:var(--brd);min-height:22px;flex-shrink:0}
+.vbar.on{background:var(--tl);color:var(--td)}
+.pbar{padding:7px 14px;background:#fff;border-bottom:var(--brd);display:flex;gap:8px;align-items:center;flex-shrink:0;flex-wrap:wrap}
+.content{flex:1;overflow-y:auto;overflow-x:hidden;-webkit-overflow-scrolling:touch}
+
+/* buttons */
+.btn{padding:7px 13px;border-radius:var(--r);font-size:13px;border:1px solid #d0cfc8;background:#fff;color:#1a1a1a;white-space:nowrap}
+.btn:hover{background:#f0f0eb}.btn-t{background:var(--teal);color:#fff;border-color:var(--td)}.btn-t:hover{background:var(--td)}
+.btn-mic{display:flex;align-items:center;gap:5px}
+.mdot{width:8px;height:8px;border-radius:50%;background:#bbb;flex-shrink:0}
+.mdot.on{background:var(--red);animation:pulse .8s infinite}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.4}}
+.psel{flex:1;min-width:130px;padding:7px 10px;border:1px solid #d0cfc8;border-radius:var(--r);font-size:13px;background:#fff}
+
+/* charting */
+.cscroll{padding:10px 6px 20px}
+.jlbl{font-size:10px;font-weight:700;color:#888;text-transform:uppercase;letter-spacing:.08em;margin:8px 4px 2px}
+.fleg{display:flex;gap:6px;align-items:center;margin:0 4px 3px}
+.ftag{font-size:8px;font-weight:700;letter-spacing:.06em;padding:1px 6px;border-radius:3px}
+.ftag.v{background:#e1f5ee;color:#085041}.ftag.p{background:#e6f1fb;color:#0C447C}
+.twrap{overflow-x:auto;-webkit-overflow-scrolling:touch;padding-bottom:4px}
+.twrap::-webkit-scrollbar{height:3px}
+.twrap::-webkit-scrollbar-thumb{background:#ccc;border-radius:2px}
+.ablock{display:inline-flex;flex-direction:column;gap:0;padding:0 2px}
+.frow{display:flex;align-items:center;gap:1px}
+.flbl{font-size:7px;font-weight:700;text-transform:uppercase;width:18px;flex-shrink:0;text-align:right;padding-right:3px}
+.flbl.v{color:#085041}.flbl.p{color:#0C447C}
+.tf{display:flex;flex-direction:column;align-items:center;gap:1px;min-width:32px;flex-shrink:0}
+.p3,.b3{display:flex;gap:1px}
+.irow{display:flex;align-items:center;gap:1px;margin:2px 0}
+.ispc{width:18px;flex-shrink:0}
+.tcol{display:flex;flex-direction:column;align-items:center;gap:1px;min-width:32px;flex-shrink:0}
+.tnum{font-size:8px;color:#aaa;text-align:center;line-height:13px;font-weight:500}
+.tic{width:26px;height:26px;display:flex;align-items:center;justify-content:center;border-radius:4px;border:1px solid #ddd;background:#fff;transition:all .1s}
+.tic:hover{border-color:#aaa}.tic.sel{border-color:var(--teal);background:var(--tl)}
+.tic.imp{border-style:dashed;border-color:#378ADD}.tic.imp.sel{background:var(--blu)}
+.tic.absent{opacity:.35;background:#f5f5f0}
+.tic svg{width:18px;height:20px}
+.tmeta{display:flex;gap:2px;justify-content:center;flex-wrap:wrap;min-height:10px}
+.bdg{font-size:6.5px;padding:1px 2px;border-radius:2px;font-weight:700}
+.bdg-m{background:var(--amb);color:#633806}.bdg-f{background:var(--blu);color:#0C447C}
+.smid{width:6px;flex-shrink:0;align-self:stretch;display:flex;align-items:center;justify-content:center}
+.smid::after{content:'';display:block;width:1px;height:100%;background:#ddd}
+
+/* sondage points */
+.pt{width:9px;height:17px;border-radius:2px;border:1px solid #e0e0e0;display:flex;align-items:center;justify-content:center;font-size:7.5px;font-weight:600;color:#bbb;background:#fff;flex-shrink:0;overflow:hidden;cursor:pointer}
+.pt:active{transform:scale(.9)}
+.pt.last{outline:2px solid var(--teal);outline-offset:-1px} /* highlight du dernier point dicté */
+.pt.ed{border:2px solid var(--teal)!important;background:#fff!important;color:#1a1a1a!important}
+.pt.ed input{width:100%;height:100%;border:none;background:transparent;text-align:center;font-size:7.5px;font-weight:700;color:#1a1a1a;outline:none;-moz-appearance:textfield}
+.pt.ed input::-webkit-outer-spin-button,.pt.ed input::-webkit-inner-spin-button{-webkit-appearance:none}
+.pt.d1{background:#e1f5ee;color:#085041;border-color:#9fe1cb}
+.pt.d2{background:#b8e8d4;color:#085041;border-color:#5dcaa5}
+.pt.d3{background:#faeeda;color:#633806;border-color:#fac775}
+.pt.d4{background:#fac775;color:#412402;border-color:#ef9f27}
+.pt.d5{background:#f7c1c1;color:#501313;border-color:#f09595}
+.pt.d6{background:#e24b4a;color:#fff;border-color:#a32d2d}
+.bd{width:9px;height:7px;display:flex;align-items:center;justify-content:center;cursor:pointer;flex-shrink:0}
+.bdi{width:5px;height:5px;border-radius:50%;border:1px solid #ccc;background:transparent;transition:background .1s}
+.bdi.on{background:var(--red);border-color:var(--red)}
+
+/* detail panel */
+.dpanel{background:#fff;border-top:var(--brd);padding:11px 14px;flex-shrink:0}
+.dpanel.hide{display:none}
+.dtitle{font-size:13px;font-weight:600;margin-bottom:9px}
+.drows{display:flex;flex-direction:column;gap:7px}
+.drow{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.dlbl{font-size:11px;color:#888;min-width:80px}
+.tbtns{display:flex;gap:4px;flex-wrap:wrap}
+.tbtn{padding:4px 9px;font-size:11px;border-radius:var(--r);border:1px solid #d0cfc8;background:#fff;color:#888}
+.tbtn.on{background:var(--tl);color:var(--td);border-color:var(--teal)}
+.recinp{width:48px;padding:4px 6px;border:1px solid #d0cfc8;border-radius:var(--r);font-size:12px;text-align:center;background:#fff}
+
+/* stats */
+.sbar{display:grid;grid-template-columns:repeat(4,1fr);border-top:var(--brd);background:#fff;flex-shrink:0}
+.sv{padding:8px 6px;text-align:center;border-right:var(--brd)}.sv:last-child{border-right:none}
+.svn{font-size:18px;font-weight:600;color:var(--teal)}
+.svl{font-size:9px;color:#aaa;text-transform:uppercase;letter-spacing:.04em}
+
+/* patients / help */
+.pview{padding:14px}
+.slbl{font-size:11px;font-weight:600;color:#888;text-transform:uppercase;letter-spacing:.08em;margin-bottom:8px}
+.nform{display:flex;flex-direction:column;gap:8px;background:#fff;border-radius:12px;padding:12px;border:var(--brd);margin-bottom:14px}
+.inp{padding:8px 10px;border:1px solid #d0cfc8;border-radius:var(--r);font-size:14px;background:#fff;width:100%}
+.plist{display:flex;flex-direction:column;gap:6px}
+.pitem{display:flex;align-items:center;justify-content:space-between;padding:10px 12px;background:#fff;border-radius:12px;border:var(--brd)}
+.pname{font-size:14px;font-weight:500}.pinfo{font-size:11px;color:#aaa;margin-top:2px}
+
+@media(max-width:480px){.tcol,.tf{min-width:28px}.tic{width:24px;height:24px}.pt{width:8px;height:15px;font-size:7px}.bd{width:8px}.bdi{width:4px;height:4px}.svn{font-size:15px}}
+@media(min-width:900px){.tcol,.tf{min-width:38px}.tic{width:30px;height:30px}.pt{width:11px;height:19px;font-size:8.5px}.bd{width:11px}.svn{font-size:22px}}
+@media print{.topbar,.tabs,.vbar,.pbar,.dpanel,.sbar,button{display:none!important}.app{height:auto;overflow:visible}.content{overflow:visible}body{background:#fff}}
+</style>
+</head>
+<body>
+<div class="app">
+
+<div class="topbar">
+  <div class="logo">Paro<b>Chart</b></div>
+  <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap">
+    <button class="btn btn-mic" id="micbtn" onclick="toggleMic()"><div class="mdot" id="mdot"></div><span id="mlbl">Micro</span></button>
+    <button class="btn btn-t" onclick="printChart()">Exporter PDF</button>
+  </div>
+</div>
+
+<div class="tabs">
+  <button class="tab on" id="tab-chart" onclick="showView('chart')">Charting</button>
+  <button class="tab" id="tab-patients" onclick="showView('patients')">Patients</button>
+  <button class="tab" id="tab-help" onclick="showView('help')">Aide vocale</button>
+</div>
+
+<div class="vbar" id="vbar">Micro désactivé</div>
+
+<div class="pbar" id="pbar">
+  <select class="psel" id="psel" onchange="loadPatient(this.value)"><option value="">— Sélectionner un patient —</option></select>
+  <button class="btn" onclick="showView('patients')">+ Nouveau</button>
+</div>
+
+<div class="content">
+
+  <!-- CHARTING -->
+  <div id="view-chart">
+    <div class="cscroll">
+      <div class="jlbl">Maxillaire</div>
+      <div class="fleg"><span class="ftag v">V Vestibulaire</span><span style="font-size:8px;color:#bbb">·</span><span class="ftag p">P Palatine</span></div>
+      <div class="twrap"><div class="ablock" id="upper"></div></div>
+      <div style="height:10px"></div>
+      <div class="jlbl">Mandibule</div>
+      <div class="fleg"><span class="ftag v">V Vestibulaire</span><span style="font-size:8px;color:#bbb">·</span><span class="ftag p">L Linguale</span></div>
+      <div class="twrap"><div class="ablock" id="lower"></div></div>
+    </div>
+
+    <div class="dpanel hide" id="dpanel">
+      <div class="dtitle" id="dtitle">Dent</div>
+      <div class="drows">
+        <div class="drow"><span class="dlbl">Statut</span>
+          <div class="tbtns"><button class="tbtn" id="t-pres" onclick="setAbsent(0)">Présente</button><button class="tbtn" id="t-abs" onclick="setAbsent(1)">Absente</button></div>
+        </div>
+        <div class="drow" id="type-row"><span class="dlbl">Type</span>
+          <div class="tbtns"><button class="tbtn" id="t-nat" onclick="setType(0)">Naturelle</button><button class="tbtn" id="t-imp" onclick="setType(1)">Implant</button></div>
+        </div>
+        <div class="drow"><span class="dlbl">Mobilité</span>
+          <div class="tbtns"><button class="tbtn" id="m0" onclick="setMob(0)">0</button><button class="tbtn" id="m1" onclick="setMob(1)">I</button><button class="tbtn" id="m2" onclick="setMob(2)">II</button><button class="tbtn" id="m3" onclick="setMob(3)">III</button></div>
+        </div>
+        <div class="drow" id="fur-row"><span class="dlbl">Furcation</span>
+          <div class="tbtns"><button class="tbtn" id="f0" onclick="setFur(0)">—</button><button class="tbtn" id="f1" onclick="setFur(1)">I</button><button class="tbtn" id="f2" onclick="setFur(2)">II</button><button class="tbtn" id="f3" onclick="setFur(3)">III</button></div>
+        </div>
+        <div class="drow"><span class="dlbl">Récession (mm)</span><input class="recinp" type="number" id="recinp" min="0" max="15" value="0" oninput="setRec(this.value)"></div>
+      </div>
+    </div>
+
+    <div class="sbar">
+      <div class="sv"><div class="svn" id="s-avg">—</div><div class="svl">Moy. mm</div></div>
+      <div class="sv"><div class="svn" id="s-max">—</div><div class="svl">Max mm</div></div>
+      <div class="sv"><div class="svn" id="s-bleed">—</div><div class="svl">% saign.</div></div>
+      <div class="sv"><div class="svn" id="s-deep">—</div><div class="svl">Sites ≥4</div></div>
+    </div>
+  </div>
+
+  <!-- PATIENTS -->
+  <div id="view-patients" style="display:none">
+    <div class="pview">
+      <div class="slbl">Nouveau patient</div>
+      <div class="nform">
+        <input class="inp" id="new-name" placeholder="Nom Prénom" autocomplete="off">
+        <input class="inp" id="new-dob" type="date">
+        <button class="btn btn-t" onclick="addPatient()">Ajouter</button>
+      </div>
+      <div class="slbl">Patients</div>
+      <div class="plist" id="plist"></div>
+    </div>
+  </div>
+
+  <!-- HELP -->
+  <div id="view-help" style="display:none">
+    <div class="pview">
+      <div class="slbl">Commandes vocales</div>
+      <div style="background:#fff;border-radius:12px;border:var(--brd);overflow:hidden;margin-bottom:12px">
+        <table style="width:100%;border-collapse:collapse;font-size:12px" id="htable"></table>
+      </div>
+      <div style="background:var(--amb);border-radius:12px;padding:12px;font-size:12px;color:#633806;line-height:1.7;margin-bottom:10px">
+        <strong>Mode automatique (recommandé seul au fauteuil)</strong><br>
+        1. Dites <em>"commencer dent 18"</em><br>
+        2. Dictez 3 valeurs → la dent 17 se sélectionne automatiquement<br>
+        3. Continuez → dent 16, 15… jusqu'au bout du vestibulaire<br>
+        4. L'app bascule automatiquement en face palatine (dent 11 → 12 → 13…)<br>
+        5. Dites <em>"pause"</em> pour arrêter l'avance auto à tout moment
+      </div>
+      <div style="background:var(--blu);border-radius:12px;padding:12px;font-size:12px;color:#0C447C;line-height:1.6">
+        <strong>Saignement</strong> : après avoir dicté une valeur, dites "saignement" — le rond s'applique au <em>dernier</em> point dicté.<br><br>
+        <strong>Édition manuelle</strong> : cliquez sur n'importe quel point pour le modifier. Entrée ou Tab pour passer au suivant.
+      </div>
+    </div>
+  </div>
+
+</div><!-- /content -->
+</div><!-- /app -->
+
+<script>
+/* ═══════════════════════════════════════════
+   CONSTANTES
+═══════════════════════════════════════════ */
+const TU=[18,17,16,15,14,13,12,11,21,22,23,24,25,26,27,28]; // upper
+const TL=[48,47,46,45,44,43,42,41,31,32,33,34,35,36,37,38]; // lower
+const TA=[...TU,...TL]; // all
+const MULTI=new Set([16,17,18,26,27,28,36,37,38,46,47,48]);
+const LOWER=new Set(TL);
+
+const HELP=[
+  ['"dent 16" ou "dans 16"','Sélectionner la dent 16 (homophones acceptés)'],
+  ['"commencer dent 18"','Démarrer le mode auto depuis la dent 18'],
+  ['"trois quatre cinq"','Saisir 3 profondeurs — avance auto à la dent suivante'],
+  ['"saignement"','Marquer le dernier point dicté comme saignant'],
+  ['"pas de saignement"','Retirer le saignement du dernier point'],
+  ['"vestibulaire" / "palatine"','Changer la face active'],
+  ['"dent 16 absente"','Marquer la dent absente (sautée en auto)'],
+  ['"implant" / "naturelle"','Changer le type de dent'],
+  ['"mobilité deux"','Régler mobilité à II'],
+  ['"furcation un"','Régler furcation à I'],
+  ['"récession trois"','Régler récession à 3 mm'],
+  ['"effacer"','Effacer les données de la dent courante'],
+  ['"pause"','Suspendre le mode auto'],
+];
+
+const FRNUM={
+  'zéro':0,'un':1,'une':1,'deux':2,'trois':3,'quatre':4,'cinq':5,'six':6,
+  'sept':7,'huit':8,'neuf':9,'dix':10,'onze':11,'douze':12,'treize':13,
+  'quatorze':14,'quinze':15,'seize':16,'dix-sept':17,'dix-huit':18,
+  'vingt et un':21,'vingt-et-un':21,'vingt-deux':22,'vingt-trois':23,
+  'vingt-quatre':24,'vingt-cinq':25,'vingt-six':26,'vingt-sept':27,'vingt-huit':28,
+  'trente et un':31,'trente-et-un':31,'trente-deux':32,'trente-trois':33,
+  'trente-quatre':34,'trente-cinq':35,'trente-six':36,'trente-sept':37,'trente-huit':38,
+  'quarante et un':41,'quarante-et-un':41,'quarante-deux':42,'quarante-trois':43,
+  'quarante-quatre':44,'quarante-cinq':45,'quarante-six':46,'quarante-sept':47,'quarante-huit':48
+};
+
+/* ═══════════════════════════════════════════
+   ÉTAT GLOBAL
+═══════════════════════════════════════════ */
+let DB={patients:[],pid:null,charts:{}};
+
+// État de sélection courante
+let SEL={
+  tooth: null,   // numéro de dent sélectionnée
+  face:  'v',    // 'v' ou 'p'
+  slot:  0,      // prochain slot à remplir (0-2)
+  last:  null,   // dernier slot rempli (pour saignement)
+};
+
+// Mode auto
+let AUTO=false;
+
+// Reconnaissance vocale
+let MIC=false, REC=null;
+
+// Édition inline
+let EDIT_EL=null;
+
+/* ═══════════════════════════════════════════
+   PERSISTANCE
+═══════════════════════════════════════════ */
+function save(){try{localStorage.setItem('pc4',JSON.stringify(DB));}catch(e){}}
+function load(){try{const d=localStorage.getItem('pc4');if(d)DB=JSON.parse(d);}catch(e){}}
+function blank(){return{v:[null,null,null],p:[null,null,null],vb:[0,0,0],pb:[0,0,0],imp:0,mob:0,fur:0,rec:0,absent:0};}
+function initChart(pid){
+  if(!DB.charts[pid])DB.charts[pid]={};
+  TA.forEach(t=>{if(!DB.charts[pid][t])DB.charts[pid][t]=blank();});
+}
+function ch(){return DB.charts[DB.pid]||{};}
+function td(t){return ch()[t]||blank();}
+
+/* ═══════════════════════════════════════════
+   COULEUR DES POINTS
+═══════════════════════════════════════════ */
+function dcls(v){
+  if(v===null||v===undefined)return'';
+  if(v<=2)return'd1';if(v===3)return'd2';if(v===4)return'd3';
+  if(v===5)return'd4';if(v===6)return'd5';return'd6';
+}
+
+/* ═══════════════════════════════════════════
+   SVG ICÔNES DENTS
+═══════════════════════════════════════════ */
+function svgNat(){return`<svg viewBox="0 0 20 22" fill="none" stroke="currentColor" stroke-width="1.5"><ellipse cx="10" cy="6" rx="6" ry="4.5"/><path d="M4 9.5 Q5 18 10 20 Q15 18 16 9.5"/></svg>`;}
+function svgImp(){return`<svg viewBox="0 0 20 22" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="3" y="12" width="14" height="8" rx="2"/><line x1="10" y1="12" x2="10" y2="4"/><line x1="7" y1="4" x2="13" y2="4"/><circle cx="10" cy="2" r="1.5" fill="currentColor" stroke="none"/></svg>`;}
+function svgAbs(){return`<svg viewBox="0 0 20 22" fill="none" stroke="#bbb" stroke-width="1.5"><line x1="4" y1="4" x2="16" y2="18"/><line x1="16" y1="4" x2="4" y2="18"/></svg>`;}
+
+/* ═══════════════════════════════════════════
+   RENDU
+═══════════════════════════════════════════ */
+function renderAll(){
+  renderArcade('upper',TU,'upper');
+  renderArcade('lower',TL,'lower');
+  updateStats();
+}
+
+function renderArcade(id,teeth,jaw){
+  const c=document.getElementById(id);c.innerHTML='';
+
+  function sep(){const s=document.createElement('div');s.className='smid';return s;}
+
+  // — Rangée VESTIBULAIRE (points en haut, saignements en bas) —
+  const vRow=document.createElement('div');vRow.className='frow';
+  const vL=document.createElement('div');vL.className='flbl v';vL.textContent='V';
+  vRow.appendChild(vL);
+  teeth.forEach((t,i)=>{
+    if(i===8)vRow.appendChild(sep());
+    const cell=document.createElement('div');cell.className='tf';
+    const p3=document.createElement('div');p3.className='p3';
+    const b3=document.createElement('div');b3.className='b3';
+    for(let j=0;j<3;j++){p3.appendChild(makePt(t,'v',j));b3.appendChild(makeBd(t,'v',j));}
+    cell.appendChild(p3);cell.appendChild(b3);
+    vRow.appendChild(cell);
+  });
+
+  // — Rangée ICÔNES —
+  const iRow=document.createElement('div');iRow.className='irow';
+  const iSpc=document.createElement('div');iSpc.className='ispc';
+  iRow.appendChild(iSpc);
+  teeth.forEach((t,i)=>{
+    if(i===8)iRow.appendChild(sep());
+    const d=td(t);
+    const col=document.createElement('div');col.className='tcol';
+    const num=document.createElement('div');num.className='tnum';num.textContent=t;
+    const ic=document.createElement('div');
+    ic.className='tic'+(d.absent?' absent':d.imp?' imp':'')+(SEL.tooth===t?' sel':'');
+    ic.innerHTML=d.absent?svgAbs():d.imp?svgImp():svgNat();
+    ic.onclick=()=>selectTooth(t);
+    const meta=document.createElement('div');meta.className='tmeta';
+    if(d.mob>0){const b=document.createElement('span');b.className='bdg bdg-m';b.textContent='M'+['','I','II','III'][d.mob];meta.appendChild(b);}
+    if(d.fur>0&&MULTI.has(t)){const b=document.createElement('span');b.className='bdg bdg-f';b.textContent='F'+['','I','II','III'][d.fur];meta.appendChild(b);}
+    col.appendChild(num);col.appendChild(ic);col.appendChild(meta);
+    iRow.appendChild(col);
+  });
+
+  // — Rangée PALATINE/LINGUALE (saignements en haut, points en bas) —
+  const pRow=document.createElement('div');pRow.className='frow';
+  const pL=document.createElement('div');pL.className='flbl p';pL.textContent=jaw==='upper'?'P':'L';
+  pRow.appendChild(pL);
+  teeth.forEach((t,i)=>{
+    if(i===8)pRow.appendChild(sep());
+    const cell=document.createElement('div');cell.className='tf';
+    const p3=document.createElement('div');p3.className='p3';
+    const b3=document.createElement('div');b3.className='b3';
+    for(let j=0;j<3;j++){p3.appendChild(makePt(t,'p',j));b3.appendChild(makeBd(t,'p',j));}
+    cell.appendChild(b3);cell.appendChild(p3); // saignements au-dessus
+    pRow.appendChild(cell);
+  });
+
+  c.appendChild(vRow);c.appendChild(iRow);c.appendChild(pRow);
+}
+
+/* ── point de sondage cliquable ── */
+function makePt(t,f,i){
+  const d=td(t);
+  const el=document.createElement('div');
+  if(d.absent){el.className='pt';el.style.opacity='0.12';el.style.pointerEvents='none';return el;}
+  const v=d[f][i];
+  const isLast=(SEL.tooth===t&&SEL.face===f&&SEL.last===i);
+  el.className='pt '+dcls(v)+(isLast?' last':'');
+  el.textContent=(v!==null&&v!==undefined)?v:'·';
+  el.dataset.t=t;el.dataset.f=f;el.dataset.i=i;
+  el.onclick=e=>{e.stopPropagation();SEL.tooth=t;SEL.face=f;SEL.slot=i;SEL.last=i;startEdit(el);};
+  return el;
+}
+
+/* ── dot de saignement ── */
+function makeBd(t,f,i){
+  const d=td(t);
+  const fk=f==='v'?'vb':'pb';
+  const bd=document.createElement('div');bd.className='bd';
+  const bdi=document.createElement('div');
+  if(d.absent){bdi.className='bdi';bdi.style.opacity='0.1';bd.appendChild(bdi);return bd;}
+  bdi.className='bdi'+(d[fk][i]?' on':'');
+  bdi.onclick=e=>{e.stopPropagation();if(!DB.pid)return;ch()[t][fk][i]=ch()[t][fk][i]?0:1;bdi.className='bdi'+(ch()[t][fk][i]?' on':'');save();updateStats();};
+  bd.appendChild(bdi);return bd;
+}
+
+/* ═══════════════════════════════════════════
+   SÉLECTION DENT
+═══════════════════════════════════════════ */
+function selectTooth(t){
+  SEL.tooth=t;SEL.slot=0;SEL.last=null;
+  renderAll();
+  updateDetailPanel(t);
+  document.getElementById('dpanel').classList.remove('hide');
+}
+
+function updateDetailPanel(t){
+  const d=td(t);
+  document.getElementById('dtitle').textContent='Dent '+t+(d.absent?' — Absente':d.imp?' — Implant':' — Naturelle');
+  document.getElementById('t-pres').className='tbtn'+(d.absent?'':' on');
+  document.getElementById('t-abs').className='tbtn'+(d.absent?' on':'');
+  document.getElementById('type-row').style.display=d.absent?'none':'flex';
+  document.getElementById('t-nat').className='tbtn'+(d.imp?'':' on');
+  document.getElementById('t-imp').className='tbtn'+(d.imp?' on':'');
+  ['m0','m1','m2','m3'].forEach((id,k)=>document.getElementById(id).className='tbtn'+(d.mob===k?' on':''));
+  ['f0','f1','f2','f3'].forEach((id,k)=>document.getElementById(id).className='tbtn'+(d.fur===k?' on':''));
+  document.getElementById('recinp').value=d.rec||0;
+  document.getElementById('fur-row').style.display=MULTI.has(t)?'flex':'none';
+}
+
+function setAbsent(v){if(!SEL.tooth)return;ch()[SEL.tooth].absent=v;if(v){ch()[SEL.tooth].v=[null,null,null];ch()[SEL.tooth].p=[null,null,null];ch()[SEL.tooth].vb=[0,0,0];ch()[SEL.tooth].pb=[0,0,0];}renderAll();updateDetailPanel(SEL.tooth);save();}
+function setType(v){if(!SEL.tooth)return;ch()[SEL.tooth].imp=v;renderAll();updateDetailPanel(SEL.tooth);save();}
+function setMob(v){if(!SEL.tooth)return;ch()[SEL.tooth].mob=v;updateDetailPanel(SEL.tooth);save();}
+function setFur(v){if(!SEL.tooth)return;ch()[SEL.tooth].fur=v;updateDetailPanel(SEL.tooth);save();}
+function setRec(v){if(!SEL.tooth)return;ch()[SEL.tooth].rec=parseInt(v)||0;save();}
+
+/* ═══════════════════════════════════════════
+   STATS
+═══════════════════════════════════════════ */
+function updateStats(){
+  let dep=[],bl=0,tot=0;
+  TA.forEach(t=>{
+    const d=ch()[t];if(!d||d.absent)return;
+    [...d.v,...d.p].forEach(v=>{if(v!==null&&v!==undefined)dep.push(v);});
+    [...d.vb,...d.pb].forEach(v=>{tot++;if(v)bl++;});
+  });
+  document.getElementById('s-avg').textContent=dep.length?(dep.reduce((a,b)=>a+b,0)/dep.length).toFixed(1):'—';
+  document.getElementById('s-max').textContent=dep.length?Math.max(...dep):'—';
+  document.getElementById('s-bleed').textContent=tot>0?Math.round(bl/tot*100)+'%':'—';
+  document.getElementById('s-deep').textContent=dep.filter(d=>d>=4).length||'—';
+}
+
+/* ═══════════════════════════════════════════
+   ÉDITION INLINE
+═══════════════════════════════════════════ */
+function startEdit(el){
+  if(EDIT_EL&&EDIT_EL!==el)commitEdit();
+  EDIT_EL=el;
+  const t=+el.dataset.t,f=el.dataset.f,i=+el.dataset.i;
+  const cur=td(t)[f][i];
+  el.className='pt ed';el.textContent='';
+  const inp=document.createElement('input');
+  inp.type='number';inp.min=0;inp.max=20;
+  inp.value=(cur!==null&&cur!==undefined)?cur:'';
+  inp.style='width:100%;height:100%;display:block';
+  el.appendChild(inp);inp.focus();inp.select();
+  inp.onkeydown=e=>{
+    if(e.key==='Enter'||e.key==='Tab'){e.preventDefault();commitEdit();advancePt(t,f,i);}
+    if(e.key==='Escape')cancelEdit(el,t,f,i);
+  };
+  inp.onblur=()=>setTimeout(commitEdit,80);
+}
+function commitEdit(){
+  if(!EDIT_EL)return;
+  const inp=EDIT_EL.querySelector('input');if(!inp){EDIT_EL=null;return;}
+  const t=+EDIT_EL.dataset.t,f=EDIT_EL.dataset.f,i=+EDIT_EL.dataset.i;
+  const raw=inp.value.trim();
+  const v=raw===''?null:Math.min(20,Math.max(0,parseInt(raw)));
+  if(DB.pid)ch()[t][f][i]=v;
+  SEL.last=i;
+  EDIT_EL.innerHTML='';EDIT_EL.className='pt '+dcls(v)+(true?' last':'');
+  EDIT_EL.textContent=(v!==null&&v!==undefined)?v:'·';
+  EDIT_EL=null;save();updateStats();
+}
+function cancelEdit(el,t,f,i){
+  const v=td(t)[f][i];el.innerHTML='';
+  el.className='pt '+dcls(v);el.textContent=(v!==null&&v!==undefined)?v:'·';
+  EDIT_EL=null;
+}
+function advancePt(t,f,i){
+  const ni=i+1;
+  const nf=f==='v'?'p':'v';
+  const q=ni<3?`.pt[data-t="${t}"][data-f="${f}"][data-i="${ni}"]`:`.pt[data-t="${t}"][data-f="${nf}"][data-i="0"]`;
+  const next=document.querySelector(q);
+  if(next){SEL.face=ni<3?f:nf;SEL.slot=ni<3?ni:0;startEdit(next);}
+}
+
+/* ═══════════════════════════════════════════
+   PATIENTS
+═══════════════════════════════════════════ */
+function renderPSel(){
+  const sel=document.getElementById('psel');sel.innerHTML='<option value="">— Sélectionner un patient —</option>';
+  DB.patients.forEach(p=>{const o=document.createElement('option');o.value=p.id;o.textContent=p.name;if(p.id===DB.pid)o.selected=true;sel.appendChild(o);});
+}
+function loadPatient(pid){
+  if(!pid)return;DB.pid=pid;initChart(pid);
+  SEL={tooth:null,face:'v',slot:0,last:null};AUTO=false;
+  document.getElementById('dpanel').classList.add('hide');
+  renderAll();renderPSel();save();
+}
+function renderPList(){
+  const l=document.getElementById('plist');l.innerHTML='';
+  if(!DB.patients.length){l.innerHTML='<div style="padding:16px;text-align:center;color:#aaa;font-size:13px">Aucun patient</div>';return;}
+  DB.patients.forEach(p=>{
+    const el=document.createElement('div');el.className='pitem';
+    const dob=p.dob?new Date(p.dob).toLocaleDateString('fr-FR'):'—';
+    el.innerHTML=`<div><div class="pname">${p.name}</div><div class="pinfo">Né(e) le ${dob}</div></div><button class="btn btn-t" onclick="loadPatient('${p.id}');showView('chart')">Ouvrir</button>`;
+    l.appendChild(el);
+  });
+}
+function addPatient(){
+  const name=document.getElementById('new-name').value.trim();
+  const dob=document.getElementById('new-dob').value;
+  if(!name)return;
+  const id='p'+Date.now();
+  DB.patients.push({id,name,dob});
+  document.getElementById('new-name').value='';document.getElementById('new-dob').value='';
+  renderPSel();renderPList();save();
+}
+
+function showView(v){
+  ['chart','patients','help'].forEach(n=>{
+    document.getElementById('view-'+n).style.display=n===v?'block':'none';
+    document.getElementById('tab-'+n).className='tab'+(n===v?' on':'');
+  });
+  document.getElementById('pbar').style.display=v==='chart'?'flex':'none';
+  if(v==='patients')renderPList();
+  if(v==='help')renderHelp();
+}
+function renderHelp(){
+  const tb=document.getElementById('htable');tb.innerHTML='';
+  HELP.forEach((r,i)=>{
+    const tr=document.createElement('tr');tr.style.background=i%2?'#f9f9f7':'#fff';
+    tr.innerHTML=`<td style="padding:8px 12px;border-bottom:0.5px solid #eee"><code style="background:#f0f0ea;padding:2px 5px;border-radius:3px;font-size:11px">${r[0]}</code></td><td style="padding:8px 12px;border-bottom:0.5px solid #eee;font-size:11px;color:#555">${r[1]}</td>`;
+    tb.appendChild(tr);
+  });
+}
+
+/* ═══════════════════════════════════════════
+   VOIX — NORMALISATION
+═══════════════════════════════════════════ */
+function norm(t){
+  return t
+    .replace(/\bdans\b/g,'dent').replace(/\bdan\b/g,'dent').replace(/\bdon\b/g,'dent')
+    .replace(/\bdant\b/g,'dent').replace(/\bdens\b/g,'dent').replace(/\bd'en\b/g,'dent')
+    .replace(/\bdin\b/g,'dent').replace(/\bdu\b(?=\s+\d)/g,'dent');
+}
+
+function parseTooth(t){
+  const m=t.match(/dent\s*(\d{1,2})/);
+  if(m){const n=parseInt(m[1]);if(TA.includes(n))return n;}
+  const a=t.match(/dent\s+(.+)/);
+  if(a){
+    const ws=a[1].trim().split(/\s+/);
+    for(let l=Math.min(ws.length,4);l>=1;l--){
+      const ph=ws.slice(0,l).join(' ');
+      if(FRNUM[ph]!==undefined&&TA.includes(FRNUM[ph]))return FRNUM[ph];
+    }
+  }
+  return null;
+}
+
+function parseDigit(w){
+  const n=parseInt(w);if(!isNaN(n)&&n>=0&&n<=15)return n;
+  return(FRNUM[w]!==undefined&&FRNUM[w]<=15)?FRNUM[w]:null;
+}
+
+/* ═══════════════════════════════════════════
+   VOIX — MICRO
+═══════════════════════════════════════════ */
+function setVS(msg,on){
+  const b=document.getElementById('vbar');b.textContent=msg;b.className='vbar'+(on?' on':'');
+  document.getElementById('mdot').className='mdot'+(on?' on':'');
+  document.getElementById('mlbl').textContent=on?'Arrêter':'Micro';
+}
+function toggleMic(){if(MIC)stopMic();else startMic();}
+function startMic(){
+  const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+  if(!SR){setVS('Reconnaissance vocale non supportée (utilisez Chrome)',false);return;}
+  REC=new SR();REC.lang='fr-FR';REC.continuous=true;REC.interimResults=false;
+  MIC=true;setVS('Micro actif',true);
+  REC.onresult=e=>{
+    const raw=Array.from(e.results).slice(e.resultIndex).map(r=>r[0].transcript).join(' ').toLowerCase().trim();
+    handleVoice(raw);
+  };
+  REC.onerror=e=>{setVS('Erreur micro : '+e.error,false);MIC=false;};
+  REC.onend=()=>{if(MIC)REC.start();};
+  REC.start();
+}
+function stopMic(){MIC=false;if(REC)REC.stop();setVS('Micro arrêté',false);}
+
+/* ═══════════════════════════════════════════
+   VOIX — AUTO ADVANCE
+   Simple et déterministe : après chaque dent
+   complète, on passe à la suivante MÊME face.
+   Quand plus de dents sur cette face → switch.
+═══════════════════════════════════════════ */
+function nextPresent(fromTooth){
+  // Cherche la dent suivante dans TA qui n'est pas absente
+  const idx=TA.indexOf(fromTooth);
+  for(let i=idx+1;i<TA.length;i++){
+    if(!td(TA[i]).absent)return TA[i];
+  }
+  return null; // fin de toutes les dents
+}
+
+function autoNext(){
+  // Appelé quand SEL.slot atteint 3 en mode AUTO
+  const next=nextPresent(SEL.tooth);
+  if(next){
+    // Même face, dent suivante
+    SEL.tooth=next;
+    SEL.slot=0;
+    SEL.last=null;
+    renderAll();
+    updateDetailPanel(SEL.tooth);
+    setVS('→ Dent '+SEL.tooth+' '+(SEL.face==='v'?'vestibulaire':'palatine/linguale')+' — dictez 3 valeurs',true);
+  } else {
+    // Plus de dents sur cette face
+    if(SEL.face==='v'){
+      // Passer au palatin, reprendre depuis la première dent présente
+      SEL.face='p';
+      SEL.tooth=TA.find(t=>!td(t).absent)||TA[0];
+      SEL.slot=0;
+      SEL.last=null;
+      renderAll();
+      updateDetailPanel(SEL.tooth);
+      setVS('✓ Vestibulaire complet — Face palatine/linguale — Dent '+SEL.tooth,true);
+    } else {
+      AUTO=false;
+      setVS('✓ Charting complet !',true);
+    }
+  }
+}
+
+/* ═══════════════════════════════════════════
+   VOIX — HANDLER PRINCIPAL
+═══════════════════════════════════════════ */
+function handleVoice(raw){
+  const text=norm(raw);
+  setVS('Entendu : "'+raw+'"',true);
+  const words=text.split(/\s+/);
+
+  /* 1. COMMENCER → mode auto */
+  if(text.includes('commencer')){
+    const t=parseTooth(text.replace('commencer','').trim());
+    if(t&&!td(t).absent){
+      AUTO=true;SEL.face='v';SEL.slot=0;SEL.last=null;
+      SEL.tooth=t;
+      renderAll();updateDetailPanel(t);showView('chart');
+      setVS('Mode auto — Dent '+t+' vestibulaire — Dictez 3 valeurs',true);
+    }
+    return;
+  }
+
+  /* 2. PAUSE */
+  if(text.includes('pause')){AUTO=false;setVS('Pause — mode auto suspendu',true);return;}
+
+  /* 3. SÉLECTION DENT */
+  const tnum=parseTooth(text);
+  if(tnum!==null){
+    if(text.includes('absent')){
+      if(DB.pid){initChart(DB.pid);ch()[tnum].absent=1;}
+      SEL.tooth=tnum;renderAll();updateDetailPanel(tnum);save();
+      setVS('Dent '+tnum+' absente',true);
+      if(AUTO){SEL.tooth=tnum;autoNext();}
+      return;
+    }
+    AUTO=false; // sélection manuelle coupe le mode auto
+    SEL.tooth=tnum;SEL.slot=0;SEL.last=null;
+    if(text.includes('palatin')||text.includes('lingual'))SEL.face='p';
+    else SEL.face='v';
+    renderAll();updateDetailPanel(tnum);showView('chart');
+    setVS('Dent '+tnum+' — '+(SEL.face==='v'?'vestibulaire':'palatine/linguale')+' — Dictez 3 valeurs',true);
+    return;
+  }
+
+  /* 4. CHANGEMENT DE FACE */
+  if(text.includes('vestibulaire')&&!tnum){SEL.face='v';SEL.slot=0;setVS('Face vestibulaire',true);return;}
+  if((text.includes('palatin')||text.includes('lingual'))&&!tnum){SEL.face='p';SEL.slot=0;setVS('Face palatine/linguale',true);return;}
+
+  /* 5. COMMANDES SPÉCIALES */
+  if(text.includes('implant')&&SEL.tooth){ch()[SEL.tooth].imp=1;renderAll();updateDetailPanel(SEL.tooth);save();return;}
+  if(text.includes('naturell')&&SEL.tooth){ch()[SEL.tooth].imp=0;renderAll();updateDetailPanel(SEL.tooth);save();return;}
+  if(text.includes('absent')&&SEL.tooth){setAbsent(1);if(AUTO)autoNext();return;}
+  if(text.includes('mobilit')&&SEL.tooth){const n=words.map(parseDigit).find(v=>v!==null&&v<=3);if(n!=null)setMob(n);return;}
+  if(text.includes('furcation')&&SEL.tooth){const n=words.map(parseDigit).find(v=>v!==null&&v<=3);if(n!=null)setFur(n);return;}
+  if((text.includes('récession')||text.includes('recession'))&&SEL.tooth){const n=words.map(parseDigit).find(v=>v!==null&&v<=15);if(n!=null){ch()[SEL.tooth].rec=n;document.getElementById('recinp').value=n;save();}return;}
+  if(text.includes('effacer')&&SEL.tooth){ch()[SEL.tooth]=blank();SEL.slot=0;SEL.last=null;renderAll();save();setVS('Dent '+SEL.tooth+' effacée',true);return;}
+
+  /* 6. SAIGNEMENT — s'applique au DERNIER point dicté */
+  if(text.includes('saignement')&&SEL.tooth!==null){
+    const no=text.includes('pas de')||text.startsWith('pas ');
+    const fk=SEL.face==='v'?'vb':'pb';
+    const pi=SEL.last!==null?SEL.last:Math.max(0,SEL.slot-1);
+    ch()[SEL.tooth][fk][pi]=no?0:1;
+    renderAll();save();
+    setVS((no?'Saignement retiré':'Saignement marqué')+' — point '+(pi+1),true);
+    return;
+  }
+
+  /* 7. DICTÉE DES PROFONDEURS
+     ─────────────────────────
+     C'est ici que tout se passe.
+     On extrait les chiffres de l'énoncé,
+     on les place un par un dans SEL.tooth/face/slot,
+     et dès que slot atteint 3 on appelle autoNext() si AUTO=true.
+  */
+  if(SEL.tooth===null||td(SEL.tooth).absent)return;
+
+  const nums=words.map(parseDigit).filter(v=>v!==null);
+  if(!nums.length)return;
+
+  let changed=false;
+  for(let i=0;i<nums.length;i++){
+    if(SEL.slot>=3){
+      // La dent courante est déjà pleine — on ignore l'excédent
+      // (l'avance auto se fait ci-dessous, pas ici)
+      break;
+    }
+    // Écrire le chiffre
+    ch()[SEL.tooth][SEL.face][SEL.slot]=nums[i];
+    SEL.last=SEL.slot;
+    SEL.slot++;
+    changed=true;
+
+    if(SEL.slot===3){
+      // Les 3 slots sont remplis
+      save();renderAll();
+
+      if(AUTO){
+        autoNext(); // change SEL.tooth, SEL.slot=0
+        // Les chiffres restants (i+1 ...) seront ignorés car on s'arrête ici
+        // L'utilisateur dicte un énoncé par dent en mode auto
+      } else {
+        setVS('Dent '+SEL.tooth+' face '+(SEL.face==='v'?'vestibulaire':'palatine')+' complète',true);
+      }
+      break;
+    }
+  }
+
+  if(changed){
+    save();renderAll();
+    if(SEL.slot>0&&SEL.slot<3){
+      setVS('Point '+SEL.slot+'/3 — '+(SEL.face==='v'?'vest.':'pal.')+' — continuez',true);
+    }
+  }
+}
+
+/* ═══════════════════════════════════════════
+   EXPORT PDF
+═══════════════════════════════════════════ */
+function printChart(){
+  const pat=DB.patients.find(p=>p.id===DB.pid);
+  const pname=pat?pat.name:'Patient inconnu';
+  const pdate=pat&&pat.dob?new Date(pat.dob).toLocaleDateString('fr-FR'):'—';
+  const now=new Date().toLocaleDateString('fr-FR');
+  const chart=ch();
+  let dep=[],bl=0,tot=0;
+  TA.forEach(t=>{const d=chart[t];if(!d||d.absent)return;[...d.v,...d.p].forEach(v=>{if(v!==null&&v!==undefined)dep.push(v);});[...d.vb,...d.pb].forEach(v=>{tot++;if(v)bl++;});});
+  const avg=dep.length?(dep.reduce((a,b)=>a+b,0)/dep.length).toFixed(1):'—';
+  const mx=dep.length?Math.max(...dep):'—';
+  const bp=tot>0?Math.round(bl/tot*100)+'%':'—';
+  const deep=dep.filter(d=>d>=4).length;
+
+  function cc(v){
+    if(v===null||v===undefined)return['#fff','#ccc','#e0e0e0'];
+    if(v<=2)return['#e1f5ee','#085041','#9fe1cb'];if(v===3)return['#b8e8d4','#085041','#5dcaa5'];
+    if(v===4)return['#faeeda','#633806','#fac775'];if(v===5)return['#fac775','#412402','#ef9f27'];
+    if(v===6)return['#f7c1c1','#501313','#f09595'];return['#e24b4a','#fff','#a32d2d'];
+  }
+  function ptH(v){const[bg,col,brd]=cc(v);return`<span style="display:inline-block;width:13px;height:15px;line-height:15px;text-align:center;border-radius:2px;font-size:7px;font-weight:700;border:1px solid ${brd};background:${bg};color:${col}">${v!==null&&v!==undefined?v:'·'}</span>`;}
+  function bdH(v){return`<span style="display:inline-block;width:13px;height:7px;text-align:center"><span style="display:inline-block;width:6px;height:6px;border-radius:50%;background:${v?'#e24b4a':'transparent'};border:1px solid ${v?'#e24b4a':'#ccc'}"></span></span>`;}
+  function cellH(t){
+    const d=chart[t]||blank();
+    if(d.absent)return`<td style="text-align:center;padding:2px 1px;border:0.5px solid #eee;opacity:.3"><div style="font-size:7px;color:#aaa;font-weight:700">${t}</div><div style="font-size:10px;color:#ccc">✕</div></td>`;
+    const bl=(d.mob>0?`<span style="font-size:6px;background:#faeeda;color:#633806;padding:1px 2px;border-radius:2px">M${'I'.repeat(d.mob)}</span>`:'')+( d.fur>0&&MULTI.has(t)?`<span style="font-size:6px;background:#e6f1fb;color:#0c447c;padding:1px 2px;border-radius:2px">F${'I'.repeat(d.fur)}</span>`:'');
+    const pl=LOWER.has(t)?'L':'P';
+    return`<td style="text-align:center;padding:2px 1px;border:0.5px solid #eee;vertical-align:top">
+      <div style="font-size:7px;color:#aaa;font-weight:700;margin-bottom:1px">${t}${d.imp?'*':''}</div>
+      <div style="font-size:7px;color:#085041;font-weight:700">V</div>
+      <div>${d.v.map(ptH).join('')}</div><div style="margin-bottom:2px">${d.vb.map(bdH).join('')}</div>
+      <div>${d.pb.map(bdH).join('')}</div><div>${d.p.map(ptH).join('')}</div>
+      <div style="font-size:7px;color:#0C447C;font-weight:700;margin-bottom:1px">${pl}</div>
+      ${bl?`<div style="margin-top:1px">${bl}</div>`:''}
+    </td>`;
+  }
+  const w=window.open('','_blank');
+  w.document.write(`<!DOCTYPE html><html lang="fr"><head><meta charset="UTF-8"><title>Charting — ${pname}</title>
+  <style>body{font-family:Arial,sans-serif;padding:14px;color:#1a1a1a;font-size:12px}h1{font-size:17px;margin-bottom:3px}table.t{border-collapse:collapse;width:100%}.leg{font-size:9px;color:#888;margin-top:8px}@media print{body{padding:6px}}</style>
+  </head><body>
+  <h1>Charting Parodontal</h1>
+  <div style="color:#666;margin-bottom:10px">Patient : <strong>${pname}</strong> &nbsp;|&nbsp; Né(e) le : ${pdate} &nbsp;|&nbsp; Date : ${now}</div>
+  <table style="border-collapse:collapse;margin-bottom:12px"><tr>
+    <td style="padding:2px 14px 2px 0"><strong>Moy. :</strong> ${avg} mm</td>
+    <td style="padding:2px 14px 2px 0"><strong>Max :</strong> ${mx} mm</td>
+    <td style="padding:2px 14px 2px 0"><strong>Saign. :</strong> ${bp}</td>
+    <td><strong>Sites ≥4 mm :</strong> ${deep}</td>
+  </tr></table>
+  <div style="font-size:9px;font-weight:700;color:#888;text-transform:uppercase;margin-bottom:3px">Maxillaire</div>
+  <table class="t"><tr>${TU.map(cellH).join('')}</tr></table>
+  <div style="font-size:9px;font-weight:700;color:#888;text-transform:uppercase;margin:10px 0 3px">Mandibule</div>
+  <table class="t"><tr>${TL.map(cellH).join('')}</tr></table>
+  <div class="leg">Vert ≤3mm · Jaune-orange 4-5mm · Rouge ≥6mm &nbsp;|&nbsp; Ronds = saignement &nbsp;|&nbsp; * = implant &nbsp;|&nbsp; V = vestibulaire &nbsp;|&nbsp; P/L = palatine/linguale</div>
+  <script>window.print();<\/script></body></html>`);
+  w.document.close();
+}
+
+/* ═══════════════════════════════════════════
+   INIT
+═══════════════════════════════════════════ */
+load();
+if(!DB.patients.length)DB.patients=[{id:'demo',name:'Patient démo',dob:'1975-03-12'}];
+renderPSel();
+if(DB.pid){initChart(DB.pid);renderAll();}
+else if(DB.patients.length){loadPatient(DB.patients[0].id);}
+else renderAll();
+</script>
+</body>
+</html>
